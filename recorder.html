@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screen Recorder</title>
+  <meta name="theme-color" content="#0f1226">
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="apple-touch-icon" href="icons/icon128.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="recorder.css"><link rel="stylesheet" href="app-theme.css">
+</head>
+<body data-title="title.recorder">
+  <header class="top">
+    <span class="tally" aria-hidden="true"></span>
+    <h1 data-i18n="title.recorder">Screen Recorder</h1>
+    <p data-i18n="tagline">Free. No watermark. No time limit.</p>
+    <div class="topbar"><a class="nav" href="room.html" data-i18n="nav.room">Meet with people</a>
+      <a class="nav" href="editor.html" target="_blank" rel="noopener" data-i18n="nav.editor">Video editor</a>
+      <button class="nav" id="langBtn" type="button" data-i18n="nav.lang">العربية</button>
+      <button class="nav" id="logoutBtn" type="button" data-logout-en="Sign out" data-logout-ar="تسجيل الخروج">Sign out</button>
+    </div>
+  </header>
+
+  <p class="banner" id="unsupported" role="alert" hidden data-i18n="unsupported.capture"></p>
+
+  <main class="layout">
+    <section class="stage" aria-label="Preview">
+      <div class="screen" id="screen">
+        <video id="preview" muted playsinline></video>
+        <canvas id="composite"></canvas>
+        <video id="camLive" class="cam-live" muted playsinline></video>
+        <div class="empty" id="empty">
+          <p class="empty-title" data-i18n="empty.title">No signal</p>
+          <p data-i18n="empty.body">Press Start recording, then pick what to capture.</p>
+        </div>
+        <div class="badge" id="badge" hidden><span class="dot"></span><span id="badgeText">REC</span></div>
+      </div>
+      <div class="readout">
+        <div class="time" id="time">00:00:00</div>
+        <div class="size" id="size">0 MB</div>
+      </div>
+
+      <div class="meeting" id="meetingPanel" hidden>
+        <div class="m-col">
+          <h2 data-i18n="meet.transcript">Live transcript</h2>
+          <div class="transcript" id="transcript" aria-live="polite">
+            <p class="m-empty" id="transcriptEmpty" data-i18n="meet.transcript.empty"></p>
+          </div>
+        </div>
+        <div class="m-col">
+          <div class="m-head">
+            <h2 data-i18n="meet.notes">Notes and actions</h2>
+            <button class="tool" id="markBtn" type="button" data-i18n="mark">Mark key moment (M)</button>
+          </div>
+          <div class="note-form">
+            <select id="noteType" aria-label="Type">
+              <option value="note" data-i18n="note.note">Note</option>
+              <option value="action" data-i18n="note.action">Action item</option>
+              <option value="decision" data-i18n="note.decision">Decision</option>
+            </select>
+            <input type="text" id="noteText" dir="auto" data-i18n-ph="note.ph" placeholder="Type and press Enter">
+            <button class="tool" id="noteAdd" type="button" data-i18n="note.add">Add</button>
+          </div>
+          <ul class="notes" id="noteList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="Recorder controls">
+      <div class="actions">
+        <div class="modes" role="group" aria-label="Mode">
+          <button type="button" id="modeScreen" class="on" aria-pressed="true" data-i18n="mode.screen">Screen</button>
+          <button type="button" id="modeMeeting" aria-pressed="false" data-i18n="mode.meeting">Meeting</button>
+          <button type="button" id="modeCamera" aria-pressed="false" data-i18n="mode.camera">Camera only</button>
+        </div>
+        <label class="switch" id="screenTranscriptToggle"><input type="checkbox" id="screenTranscriptOn"><span>Live transcript during screen recording</span></label>
+        <button class="primary" id="start" type="button" data-i18n="start">Start recording</button>
+        <div class="row" id="live" hidden>
+          <button class="secondary" id="pause" type="button" data-i18n="pause">Pause</button>
+          <button class="stop" id="stop" type="button" data-i18n="stop">Stop and save</button>
+        </div>
+        <button class="ghost" id="floatBtn" type="button" hidden data-i18n="float">Floating controls (stay on top)</button>
+        <p class="msg" id="msg" role="status"></p>
+        <div class="result" id="result" hidden>
+          <h2 data-i18n="rec.ready">Recording ready</h2>
+          <button class="secondary" id="playRecording" type="button">Play recording</button>
+          <a class="primary link" id="download" download data-i18n="download">Download recording</a>
+          <button class="secondary" id="shareVideo" type="button" hidden>Share video</button>
+          <button class="secondary" id="editBtn" type="button" data-i18n="edit">Edit this recording</button>
+          <button class="ghost" id="discard" type="button" data-i18n="discard">Discard and record again</button>
+        </div>
+        <div class="result" id="meetResult" hidden>
+          <h2 data-i18n="meet.ready">Meeting files</h2>
+          <button class="secondary" id="dlMinutes" type="button" data-i18n="min.dl">Download minutes (.md)</button>
+          <button class="secondary" id="dlSrt" type="button" data-i18n="srt.dl">Download captions (.srt)</button>
+          <button class="ghost" id="copyMinutes" type="button" data-i18n="min.copy">Copy minutes</button>
+        </div>
+      </div>
+
+      <div class="settings" id="settings">
+        <section class="sec" id="meetSection" hidden>
+          <h2 data-i18n="meet.title">Meeting</h2>
+          <div class="field stack">
+            <label for="meetTitle" data-i18n="meet.name">Meeting name</label>
+            <input type="text" id="meetTitle" dir="auto" data-i18n-ph="meet.name.ph" placeholder="e.g. Weekly team sync">
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="transcribeOn" checked>
+            <span data-i18n="meet.transcribe">Live transcript</span>
+          </label>
+          <div class="field">
+            <label for="speechLang" data-i18n="meet.lang">Speech language</label>
+            <select id="speechLang">
+              <option value="en-US">English (US)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="ar-AE">العربية (الإمارات)</option>
+              <option value="ar-SA">العربية (السعودية)</option>
+              <option value="ar-EG">العربية (مصر)</option>
+            </select>
+          </div>
+          <p class="hint" data-i18n="meet.hint"></p>
+          <p class="hint">Live transcription uses your browser speech-recognition service. Start it only after informing everyone being recorded; availability and accuracy vary by browser and language.</p>
+        </section>
+
+        <section class="sec">
+          <h2 data-i18n="sec.camera">Camera</h2>
+          <label class="switch">
+            <input type="checkbox" id="camera">
+            <span data-i18n="cam.show">Show my face</span>
+          </label>
+          <p class="cam-note" id="camNote" role="alert" hidden></p>
+          <div class="sub" id="camOptions" hidden>
+            <div class="field">
+              <label for="layout" data-i18n="cam.layout">Layout</label>
+              <select id="layout">
+                <option value="small" selected data-i18n="layout.small">Small bubble</option>
+                <option value="big" data-i18n="layout.big">Big bubble</option>
+                <option value="side" data-i18n="layout.side">Side by side</option>
+                <option value="camera" data-i18n="layout.camera">Camera only (full)</option>
+              </select>
+            </div>
+            <div class="field" id="posField">
+              <label for="position" data-i18n="cam.position">Position</label>
+              <select id="position">
+                <option value="br" selected data-i18n="pos.br">Bottom right</option>
+                <option value="bl" data-i18n="pos.bl">Bottom left</option>
+                <option value="tr" data-i18n="pos.tr">Top right</option>
+                <option value="tl" data-i18n="pos.tl">Top left</option>
+              </select>
+            </div>
+            <div class="field" id="shapeField">
+              <label for="shape" data-i18n="cam.shape">Shape</label>
+              <select id="shape">
+                <option value="circle" selected data-i18n="shape.circle">Circle</option>
+                <option value="rounded" data-i18n="shape.rounded">Rounded square</option>
+              </select>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="mirror" checked>
+              <span data-i18n="cam.mirror">Mirror my camera</span>
+            </label>
+            <div class="field">
+              <label for="faceBgMode">Face camera background</label>
+              <select id="faceBgMode">
+                <option value="none">Original background</option>
+                <option value="blur">Blur background</option>
+                <option value="violet">Violet studio</option>
+                <option value="sunset">Sunset</option>
+                <option value="ocean">Ocean</option>
+                <option value="mint">Mint</option>
+                <option value="night">Night</option>
+                <option value="sand">Warm sand</option>
+                <option value="paper">Soft lavender</option>
+                <option value="image">Custom photo…</option>
+              </select>
+              <input type="file" id="faceBgFile" accept="image/*" hidden>
+              <p class="hint" id="faceBgStatus">Background effects need a supported browser and an internet connection to load the person-segmentation model.</p>
+            </div>
+            <p class="hint" data-i18n="cam.hint">Layout, position and shape can be changed while recording.</p>
+          </div>
+        </section>
+
+        <section class="sec">
+          <h2 data-i18n="sec.bg">Background</h2>
+          <div class="swatches" id="bgSwatches" role="group" data-i18n-aria="sec.bg">
+            <button type="button" class="sw none on" data-bg="none" aria-pressed="true" data-i18n-aria="bg.none"><span data-i18n="bg.none">None</span></button>
+            <button type="button" class="sw" data-bg="violet" style="--a:#7c5cff;--b:#1b1e5a" aria-pressed="false" data-i18n-aria="bg.violet"></button>
+            <button type="button" class="sw" data-bg="sunset" style="--a:#ff7a59;--b:#5b3df0" aria-pressed="false" data-i18n-aria="bg.sunset"></button>
+            <button type="button" class="sw" data-bg="ocean" style="--a:#0f766e;--b:#0f1226" aria-pressed="false" data-i18n-aria="bg.ocean"></button>
+            <button type="button" class="sw" data-bg="mint" style="--a:#4fe3a0;--b:#0f766e" aria-pressed="false" data-i18n-aria="bg.mint"></button>
+            <button type="button" class="sw" data-bg="night" style="--a:#0f1226;--b:#2a2f5e" aria-pressed="false" data-i18n-aria="bg.night"></button>
+            <button type="button" class="sw" data-bg="sand" style="--a:#f2d7a6;--b:#e7a97b" aria-pressed="false" data-i18n-aria="bg.sand"></button>
+            <button type="button" class="sw" data-bg="paper" style="--a:#eef0ff;--b:#cfd6ff" aria-pressed="false" data-i18n-aria="bg.paper"></button>
+            <button type="button" class="sw upload" id="bgUploadBtn" data-bg="image" aria-pressed="false" data-i18n-aria="bg.upload">+</button>
+          </div>
+          <input type="file" id="bgFile" accept="image/*" hidden>
+          <p class="cam-note" id="bgNote" role="alert" hidden></p>
+          <div class="sub" id="bgOptions" hidden>
+            <div class="field">
+              <label for="bgPad" data-i18n="bg.pad">Padding</label>
+              <input type="range" id="bgPad" min="0" max="20" value="6">
+            </div>
+            <div class="field">
+              <label for="bgRadius" data-i18n="bg.round">Rounded corners</label>
+              <input type="range" id="bgRadius" min="0" max="40" value="14">
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="bgShadow" checked>
+              <span data-i18n="bg.shadow">Shadow</span>
+            </label>
+          </div>
+          <p class="hint" data-i18n="bg.hint"></p>
+        </section>
+
+        <section class="sec">
+          <h2 data-i18n="sec.screen">Screen</h2>
+          <div class="field">
+            <label for="source" data-i18n="src.label">Record</label>
+            <select id="source">
+              <option value="monitor" selected data-i18n="src.monitor">Entire screen (any app)</option>
+              <option value="window" data-i18n="src.window">One app window (e.g. VS Code)</option>
+              <option value="browser" data-i18n="src.browser">A browser tab</option>
+              <option value="" data-i18n="src.choose">Let me choose</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="quality" data-i18n="quality">Quality</label>
+            <select id="quality">
+              <option value="720">720p</option>
+              <option value="1080" selected>1080p</option>
+              <option value="1440">1440p</option>
+              <option value="2160">4K</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fps" data-i18n="fps">Frame rate</label>
+            <select id="fps">
+              <option value="15">15 fps</option>
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="format" data-i18n="format">Format</label>
+            <select id="format"></select>
+          </div>
+        </section>
+
+        <section class="sec">
+          <h2 data-i18n="sec.sound">Sound</h2>
+          <label class="switch">
+            <input type="checkbox" id="sysAudio" checked>
+            <span data-i18n="snd.system">Computer / tab audio</span>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="mic">
+            <span data-i18n="snd.mic">Microphone</span>
+          </label>
+          <div class="sub" id="micOptions" hidden>
+            <div class="field">
+              <label for="isolation" data-i18n="iso.label">Voice isolation</label>
+              <select id="isolation">
+                <option value="strong" selected data-i18n="iso.strong">Strong – voice only</option>
+                <option value="standard" data-i18n="iso.standard">Standard – reduce noise</option>
+                <option value="off" data-i18n="iso.off">Off – raw microphone</option>
+              </select>
+            </div>
+            <p class="hint" data-i18n="iso.hint"></p>
+            <div class="meter" id="meterWrap" hidden>
+              <span class="meter-label" data-i18n="meter">Mic level</span>
+              <div class="meter-track"><div class="meter-bar" id="meterBar"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sec">
+          <h2 data-i18n="sec.saving">Saving</h2>
+          <label class="switch">
+            <input type="checkbox" id="countdown" checked>
+            <span data-i18n="countdown">3-second countdown</span>
+          </label>
+          <div id="diskGroup" class="disk">
+            <button class="ghost" id="pickFile" type="button" data-i18n="pick">Save straight to a file</button>
+            <p class="hint" id="diskHint" data-i18n="pick.hint"></p>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <script src="i18n.js"></script><script src="video-share.js"></script><script src="app-ui.js"></script>
+  <script src="pwa.js"></script>
+  <script src="clipstore.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+  <script src="recorder.js"></script>
+<script src="auth-config.js"></script><script type="module" src="auth-guard.js"></script><script>const m=document.querySelector('[data-menu-en]');if(m){const l=localStorage.getItem('lang')||'en';m.textContent=m.dataset['menu'+(l==='ar'?'Ar':'En')];}</script>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const cfg=window.SCREENSTUDIO_SUPABASE||{};
+const btn=document.getElementById('logoutBtn');
+if(btn){
+ const lang=localStorage.getItem('lang')||'en';
+ btn.textContent=btn.dataset[lang==='ar'?'logoutAr':'logoutEn'];
+ btn.addEventListener('click',async()=>{
+  btn.disabled=true;
+  try{if(cfg.url&&cfg.anonKey){const client=createClient(cfg.url,cfg.anonKey);await client.auth.signOut();}}
+  finally{location.replace('index.html');}
+ });
+}
+</script>
+</body>
+</html>
